@@ -5,3 +5,5 @@
 *.suo
 .worktrees/
 appsettings.*.local.json
+.claude/
+CLAUDE.md
