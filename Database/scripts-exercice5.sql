@@ -118,7 +118,7 @@ BEGIN
     SET NOCOUNT ON;
 
     -- Ordres d'achat et de vente de l'utilisateur, du plus récent au plus ancien.
-    SELECT o.Id, a.Symbol, o.[Type], o.Quantity, o.Price, o.Total, o.[Status], o.CreatedAt
+    SELECT o.Id, a.Symbol, o.[Type], o.Quantity, o.LimitPrice, o.Price, o.Total, o.[Status], o.CreatedAt
     FROM dbo.Orders AS o
     INNER JOIN dbo.Assets AS a ON a.Id = o.AssetId
     WHERE o.UserId = @UserId

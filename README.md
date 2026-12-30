@@ -11,8 +11,8 @@ Plateforme de trading fictive en ASP.NET Core 10 : Blazor Server, SignalR, Entit
 ## Installation
 
 ```
-git clone <adresse du dépôt>
-cd <dossier du dépôt>
+git clone https://github.com/Ibrahim-Ahidar/TradingPlatform-DotNet.git
+cd TradingPlatform-DotNet
 dotnet tool restore
 dotnet build TradingPlatform.slnx
 ```
@@ -54,3 +54,5 @@ Puis ouvrir http://localhost:5288 et créer un compte.
 - L'argent est fictif ; aucun ordre réel n'est transmis à un marché.
 - Les prix viennent de l'API publique de Binance et du site casablanca-bourse.com. Si une source est indisponible, aucun prix n'est inventé et les ordres sur ses actifs sont refusés quand le dernier prix est trop ancien.
 - Les prix en USDT sont convertis en dirhams à un taux fixe indicatif (`Trading:UsdtToMadRate`, 10,00).
+- Un ordre à cours limité ne bloque ni solde ni actifs. Les fonds sont vérifiés à l'exécution : s'ils ne suffisent plus, l'ordre est annulé.
+- `WalletTransactions` contient uniquement les dépôts et les retraits. Les achats et les ventes modifient aussi le solde et figurent dans l'historique des ordres.

@@ -28,9 +28,10 @@ public class WalletService(
     public async Task<List<TransactionRow>> GetTransactionsAsync(int userId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await db.Database
+        var rows = await db.Database
             .SqlQuery<TransactionRow>($"EXEC dbo.usp_HistoriqueTransactions @UserId = {userId}")
             .ToListAsync();
+        return rows.ConvertAll(t => t with { CreatedAt = DateTime.SpecifyKind(t.CreatedAt, DateTimeKind.Utc) });
     }
 
     public Task<OperationResult> DepositAsync(int userId, decimal amount) =>

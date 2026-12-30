@@ -8,7 +8,7 @@ using TradingPlatform.Models;
 namespace TradingPlatform.Services;
 
 /// <summary>Row returned by dbo.usp_AfficherOrdresUtilisateur.</summary>
-public record OrderHistoryRow(int Id, string Symbol, string Type, decimal Quantity, decimal? Price, decimal? Total, string Status, DateTime CreatedAt);
+public record OrderHistoryRow(int Id, string Symbol, string Type, decimal Quantity, decimal? LimitPrice, decimal? Price, decimal? Total, string Status, DateTime CreatedAt);
 
 /// <summary>Row returned by dbo.usp_ObtenirPortefeuille.</summary>
 public record PositionRow(int AssetId, string Symbol, string Name, string Exchange, decimal Quantity, decimal AveragePrice, decimal? LastPrice);
@@ -28,19 +28,21 @@ public class TradingService(
     public async Task<List<OrderRow>> GetOrdersAsync(int userId, int take = 10)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await db.Orders.Where(o => o.UserId == userId)
+        var rows = await db.Orders.Where(o => o.UserId == userId)
             .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
             .Take(take)
             .Select(o => new OrderRow(o.Id, o.Asset.Symbol, o.Type, o.Quantity, o.LimitPrice, o.Price, o.Total, o.Status, o.CreatedAt))
             .ToListAsync();
+        return rows.ConvertAll(o => o with { CreatedAt = DateTime.SpecifyKind(o.CreatedAt, DateTimeKind.Utc) });
     }
 
     public async Task<List<OrderHistoryRow>> GetOrderHistoryAsync(int userId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await db.Database
+        var rows = await db.Database
             .SqlQuery<OrderHistoryRow>($"EXEC dbo.usp_AfficherOrdresUtilisateur @UserId = {userId}")
             .ToListAsync();
+        return rows.ConvertAll(o => o with { CreatedAt = DateTime.SpecifyKind(o.CreatedAt, DateTimeKind.Utc) });
     }
 
     public async Task<List<PositionRow>> GetPortfolioAsync(int userId)

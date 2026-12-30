@@ -49,7 +49,7 @@
         <div class="scroll">
             <table id="order-history">
                 <thead>
-                    <tr><th>Date</th><th>Actif</th><th>Type</th><th>Quantité</th><th>Prix</th><th>Total</th><th>Statut</th></tr>
+                    <tr><th>Date</th><th>Actif</th><th>Type</th><th>Quantité</th><th>Prix limite</th><th>Prix</th><th>Total</th><th>Statut</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var order in _orders)
@@ -59,6 +59,7 @@
                             <td>@order.Symbol</td>
                             <td>@Format.Side(order.Type)</td>
                             <td>@Format.Quantity(order.Quantity)</td>
+                            <td>@Format.Price(order.LimitPrice)</td>
                             <td>@Format.Price(order.Price)</td>
                             <td>@(order.Total is null ? "-" : Format.Mad(order.Total.Value))</td>
                             <td>@Format.Status(order.Status)</td>
