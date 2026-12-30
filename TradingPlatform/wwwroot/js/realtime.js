@@ -7,7 +7,10 @@ window.realtime = {
             .configureLogging(signalR.LogLevel.Warning)
             .build();
         let stopped = false;
-        const notify = payload => stopped ? null : component.invokeMethodAsync('Receive', payload).catch(() => { });
+        // Ne rien retourner : SignalR prendrait la promesse pour un résultat à renvoyer au serveur.
+        const notify = payload => {
+            if (!stopped) component.invokeMethodAsync('Receive', payload).catch(() => { });
+        };
 
         connection.on(eventName, notify);
         connection.onreconnected(() => notify(null));
