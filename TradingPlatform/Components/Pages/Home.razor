@@ -1,7 +1,13 @@
-﻿@page "/"
+@page "/"
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Accueil</PageTitle>
 
-<h1>Hello, world!</h1>
-
-Welcome to your new app.
+<h1>TradingPlatform</h1>
+<div class="card">
+    <p>Simulation de trading : actions de la Bourse de Casablanca et cryptomonnaies (Binance).</p>
+    <p class="muted">L'argent est fictif et aucun ordre n'est transmis à un marché réel.</p>
+    <AuthorizeView>
+        <Authorized><a href="dashboard">Ouvrir le tableau de bord</a></Authorized>
+        <NotAuthorized><a href="register">Créer un compte</a> ou <a href="login">se connecter</a></NotAuthorized>
+    </AuthorizeView>
+</div>

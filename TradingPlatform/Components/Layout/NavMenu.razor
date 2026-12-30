@@ -1,0 +1,24 @@
+<header>
+    <span class="brand">TradingPlatform</span>
+    <nav>
+        <NavLink href="" Match="NavLinkMatch.All">Accueil</NavLink>
+        <NavLink href="market">Marché</NavLink>
+        <AuthorizeView>
+            <Authorized>
+                <NavLink href="dashboard">Tableau de bord</NavLink>
+                <NavLink href="wallet">Portefeuille</NavLink>
+                <NavLink href="deposit">Dépôt</NavLink>
+                <NavLink href="withdraw">Retrait</NavLink>
+                <NavLink href="transactions">Transactions</NavLink>
+                <form method="post" action="logout">
+                    <AntiforgeryToken />
+                    <button type="submit" class="link" id="logout">Déconnexion</button>
+                </form>
+            </Authorized>
+            <NotAuthorized>
+                <NavLink href="login">Connexion</NavLink>
+                <NavLink href="register">Inscription</NavLink>
+            </NotAuthorized>
+        </AuthorizeView>
+    </nav>
+</header>

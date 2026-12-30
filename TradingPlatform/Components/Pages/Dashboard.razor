@@ -1,0 +1,318 @@
+@page "/dashboard"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Text.Json
+@inherits UserPage
+@implements IAsyncDisposable
+@inject MarketDataService MarketData
+@inject TradingService Trading
+@inject WalletService Wallets
+@inject SourceStatus Sources
+@inject Microsoft.Extensions.Options.IOptions<TradingOptions> Options
+@inject IJSRuntime JS
+
+<PageTitle>Tableau de bord</PageTitle>
+
+<h1>Tableau de bord</h1>
+
+@foreach (var source in Sources.Unavailable)
+{
+    <p class="alert error">@source : source indisponible.</p>
+}
+
+<div class="cards">
+    @foreach (var asset in _assets.Where(a => a.Exchange == Asset.Binance))
+    {
+        <button type="button" class="card price-card @(asset.Symbol == _symbol ? "active" : "")" data-symbol="@asset.Symbol"
+                @key="asset.Id" @onclick="() => SelectSymbolAsync(asset.Symbol)">
+            <span>@asset.Symbol.Replace("USDT", "") / USDT</span>
+            <strong class="price">@Format.Price(asset.Price)</strong>
+            <span class="@Format.Sign(asset.VariationPercent)">@Format.Percent(asset.VariationPercent)</span>
+        </button>
+    }
+</div>
+
+<div class="card">
+    <h2>@_symbol.Replace("USDT", "") / USDT</h2>
+    <div class="intervals">
+        @foreach (var interval in Intervals)
+        {
+            <button type="button" class="@(interval == _interval ? "active" : "")" data-interval="@interval"
+                    @onclick="() => SelectIntervalAsync(interval)">@interval</button>
+        }
+    </div>
+    <p class="muted" id="chart-status">@_chartStatus</p>
+    <div id="chart" @ref="_chartElement"></div>
+</div>
+
+<div class="columns">
+    <div class="card form">
+        <h2>Passer un ordre</h2>
+        <p>Solde disponible : <strong id="balance">@Format.Mad(_balance)</strong></p>
+        <label for="asset">Actif</label>
+        <select id="asset" value="@_assetId" @onchange="SelectAsset" disabled="@Disabled">
+            @foreach (var asset in _assets)
+            {
+                <option value="@asset.Id">@asset.Symbol - @asset.Name</option>
+            }
+        </select>
+        @if (Selected is { } current)
+        {
+            <p class="muted">
+                Dernier prix : <span id="last-price">@Format.Price(current.Price)</span> @Format.Currency(current.Exchange)
+                (@Format.Date(current.CapturedAt))
+            </p>
+        }
+        <label for="ordertype">Type d'ordre</label>
+        <select id="ordertype" value="@_orderType" @onchange="SelectOrderType" disabled="@Disabled">
+            <option value="market">Au marché</option>
+            <option value="limit">À cours limité</option>
+        </select>
+        @if (_orderType == "limit")
+        {
+            <label for="limit-price">Prix limite (@Format.Currency(Selected?.Exchange ?? ""))</label>
+            <input id="limit-price" type="text" inputmode="decimal" autocomplete="off" @bind="_limitPrice" disabled="@Disabled" />
+        }
+        <label for="quantity">Quantité</label>
+        <input id="quantity" type="text" inputmode="decimal" autocomplete="off" @bind="_quantity" disabled="@Disabled" />
+        <div class="buttons">
+            <button id="buy" type="button" class="buy" @onclick="() => PlaceAsync(OrderSide.Buy)" disabled="@Disabled">Acheter</button>
+            <button id="sell" type="button" class="sell" @onclick="() => PlaceAsync(OrderSide.Sell)" disabled="@Disabled">Vendre</button>
+        </div>
+        @if (_result is not null)
+        {
+            <p id="order-message" class="alert @(_result.Success ? "success" : "error")" role="alert">@_result.Message</p>
+        }
+        <p class="notice">
+            Argent fictif, aucun ordre réel. Crypto converties à 1 USDT = @Options.Value.UsdtToMadRate.ToString("N2") MAD
+            (taux indicatif fixe).
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>Surveillance</h2>
+        <div class="scroll">
+            <table id="watchlist">
+                <thead><tr><th>Actif</th><th>Prix</th><th>Variation</th></tr></thead>
+                <tbody>
+                    @foreach (var asset in _assets)
+                    {
+                        <tr @key="asset.Id" data-symbol="@asset.Symbol" class="clickable" @onclick="() => WatchAsync(asset)">
+                            <td>@asset.Symbol</td>
+                            <td class="price">@Format.Price(asset.Price) @Format.Currency(asset.Exchange)</td>
+                            <td class="@Format.Sign(asset.VariationPercent)">@Format.Percent(asset.VariationPercent)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>10 derniers ordres</h2>
+    @if (_orders.Count == 0)
+    {
+        <p class="muted">Vous n'avez pas encore passé d'ordre.</p>
+    }
+    else
+    {
+        <div class="scroll">
+            <table id="orders">
+                <thead>
+                    <tr><th>Date</th><th>Actif</th><th>Type</th><th>Quantité</th><th>Prix limite</th><th>Prix</th><th>Total</th><th>Statut</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in _orders)
+                    {
+                        <tr @key="order.Id" data-order="@order.Id">
+                            <td>@Format.Date(order.CreatedAt)</td>
+                            <td>@order.Symbol</td>
+                            <td>@Format.Side(order.Type.ToString())</td>
+                            <td>@Format.Quantity(order.Quantity)</td>
+                            <td>@Format.Price(order.LimitPrice)</td>
+                            <td>@Format.Price(order.Price)</td>
+                            <td>@(order.Total is null ? "-" : Format.Mad(order.Total.Value))</td>
+                            <td class="status">@Format.Status(order.Status.ToString())</td>
+                            <td>
+                                @if (order.Status == OrderStatus.Pending)
+                                {
+                                    <button type="button" class="cancel" @onclick="() => CancelAsync(order.Id)" disabled="@Disabled">Annuler</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<RealtimeListener Hub="/hubs/market" Event="PriceUpdated" OnMessage="OnPriceAsync" />
+<RealtimeListener Hub="/hubs/wallet" Event="WalletUpdated" OnMessage="_ => ReloadAccountAsync()" />
+
+@code {
+    private static readonly string[] Intervals = ["1m", "5m", "15m", "1h", "4h", "1d"];
+
+    private List<AssetPrice> _assets = [];
+    private List<OrderRow> _orders = [];
+    private decimal _balance;
+
+    private string _symbol = "BTCUSDT";
+    private string _interval = "1h";
+    private string _chartStatus = "Chargement du graphique...";
+    private ElementReference _chartElement;
+    private IJSObjectReference? _chart;
+
+    private int _assetId;
+    private string _orderType = "market";
+    private string _limitPrice = "";
+    private string _quantity = "";
+    private bool _busy;
+    private OperationResult? _result;
+
+    private bool Disabled => !RendererInfo.IsInteractive || _busy;
+
+    private AssetPrice? Selected => _assets.FirstOrDefault(a => a.Id == _assetId);
+
+    protected override async Task LoadAsync()
+    {
+        _assets = await MarketData.GetAssetsAsync();
+        _assetId = _assets.FirstOrDefault(a => a.Symbol == _symbol)?.Id ?? _assets.FirstOrDefault()?.Id ?? 0;
+        await ReloadAccountAsync();
+    }
+
+    private async Task ReloadAccountAsync()
+    {
+        _orders = await Trading.GetOrdersAsync(UserId);
+        _balance = (await Wallets.GetAsync(UserId)).Balance;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _chart = await JS.InvokeAsync<IJSObjectReference>("tradingChart.create", _chartElement);
+            await LoadChartAsync();
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task LoadChartAsync()
+    {
+        if (_chart is null) return;
+        var count = await _chart.InvokeAsync<int>("load", _symbol, _interval);
+        if (count == -2) return;
+        _chartStatus = count < 0
+            ? "Binance : source indisponible."
+            : $"{count} bougies chargées depuis Binance";
+    }
+
+    private async Task SelectSymbolAsync(string symbol)
+    {
+        _symbol = symbol;
+        SetAsset(_assets.FirstOrDefault(a => a.Symbol == symbol)?.Id ?? _assetId);
+        await LoadChartAsync();
+    }
+
+    private Task SelectIntervalAsync(string interval)
+    {
+        _interval = interval;
+        return LoadChartAsync();
+    }
+
+    private async Task WatchAsync(AssetPrice asset)
+    {
+        if (asset.Exchange == Asset.Binance) await SelectSymbolAsync(asset.Symbol);
+        else SetAsset(asset.Id);
+    }
+
+    private void SelectAsset(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id)) SetAsset(id);
+    }
+
+    private void SelectOrderType(ChangeEventArgs e)
+    {
+        _orderType = e.Value?.ToString() == "limit" ? "limit" : "market";
+        PrefillLimitPrice();
+    }
+
+    private void SetAsset(int id)
+    {
+        _assetId = id;
+        _result = null;
+        PrefillLimitPrice();
+    }
+
+    private void PrefillLimitPrice() =>
+        _limitPrice = Selected?.Price is { } price ? decimal.Round(price, 4).ToString("0.####") : "";
+
+    private async Task PlaceAsync(OrderSide side)
+    {
+        if (_busy) return;
+        _busy = true;
+        _result = null;
+        try
+        {
+            decimal? limit = null;
+            if (!Numbers.TryParse(_quantity, out var quantity))
+                _result = OperationResult.Fail("Quantité invalide.");
+            else if (_orderType == "limit")
+            {
+                if (Numbers.TryParse(_limitPrice, out var value)) limit = value;
+                else _result = OperationResult.Fail("Prix limite invalide.");
+            }
+
+            if (_result is null)
+            {
+                _result = await Trading.PlaceOrderAsync(UserId, _assetId, side, quantity, limit);
+                if (_result.Success) _quantity = "";
+                await ReloadAccountAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CancelAsync(int orderId)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            _result = await Trading.CancelAsync(UserId, orderId);
+            await ReloadAccountAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task OnPriceAsync(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+        {
+            _assets = await MarketData.GetAssetsAsync();
+            await ReloadAccountAsync();
+        }
+        else
+            _assets = PriceUpdates.Apply(_assets, payload);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_chart is null) return;
+        try
+        {
+            await _chart.InvokeVoidAsync("dispose");
+            await _chart.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

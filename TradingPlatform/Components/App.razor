@@ -1,5 +1,5 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="fr">
 
 <head>
     <meta charset="utf-8" />
@@ -8,6 +8,7 @@
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["TradingPlatform.styles.css"]" />
+    <link rel="icon" href="data:," />
     <ImportMap />
     <HeadOutlet />
 </head>
@@ -15,6 +16,10 @@
 <body>
     <Routes />
     <ReconnectModal />
+    <script src="@Assets["lib/signalr/signalr.min.js"]"></script>
+    <script src="@Assets["lib/lightweight-charts/lightweight-charts.standalone.production.js"]"></script>
+    <script src="@Assets["js/realtime.js"]"></script>
+    <script src="@Assets["js/chart.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 

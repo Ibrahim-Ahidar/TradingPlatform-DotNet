@@ -1,0 +1,29 @@
+@page "/deposit"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inherits UserPage
+@inject WalletService Wallets
+
+<PageTitle>Dépôt</PageTitle>
+
+<h1>Dépôt</h1>
+<p class="muted">Argent fictif.</p>
+
+<AmountForm Balance="_balance" ButtonText="Déposer" Submit="SubmitAsync" />
+<RealtimeListener Hub="/hubs/wallet" Event="WalletUpdated" OnMessage="_ => LoadAsync()" />
+
+@code {
+    private decimal? _balance;
+
+    protected override async Task LoadAsync()
+    {
+        _balance = (await Wallets.GetAsync(UserId)).Balance;
+    }
+
+    private async Task<OperationResult> SubmitAsync(decimal amount)
+    {
+        var result = await Wallets.DepositAsync(UserId, amount);
+        await LoadAsync();
+        return result;
+    }
+}

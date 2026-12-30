@@ -1,9 +1,19 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@inject Microsoft.Extensions.Options.IOptions<TradingOptions> Trading
 
-@Body
+<NavMenu />
+
+<main class="container">
+    @Body
+</main>
+
+<footer class="notice">
+    Argent fictif : aucun ordre n'est transmis à un marché réel.
+    Taux indicatif fixe : 1 USDT = @Trading.Value.UsdtToMadRate.ToString("N2") MAD.
+</footer>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    Une erreur est survenue.
+    <a href="." class="reload">Recharger</a>
+    <span class="dismiss">x</span>
 </div>

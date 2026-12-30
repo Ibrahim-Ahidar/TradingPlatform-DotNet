@@ -1,0 +1,59 @@
+@page "/market"
+@rendermode InteractiveServer
+@using System.Text.Json
+@inject MarketDataService MarketData
+@inject SourceStatus Sources
+
+<PageTitle>Marché</PageTitle>
+
+<h1>Marché</h1>
+
+@foreach (var source in Sources.Unavailable)
+{
+    <p class="alert error">@source : source indisponible. Les derniers prix connus sont affichés.</p>
+}
+
+@foreach (var group in _assets.GroupBy(a => a.Exchange))
+{
+    <div class="card">
+        <h2>@(group.Key == Asset.Binance ? "Cryptomonnaies (Binance, en USDT)" : "Bourse de Casablanca (en MAD)")</h2>
+        <div class="scroll">
+            <table class="market">
+                <thead>
+                    <tr><th>Symbole</th><th>Nom</th><th>Prix</th><th>Variation</th><th>Volume</th><th>Relevé le</th><th>Source</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var asset in group)
+                    {
+                        <tr @key="asset.Id" data-symbol="@asset.Symbol">
+                            <td>@asset.Symbol</td>
+                            <td>@asset.Name</td>
+                            <td class="price">@Format.Price(asset.Price)</td>
+                            <td class="@Format.Sign(asset.VariationPercent)">@Format.Percent(asset.VariationPercent)</td>
+                            <td>@(asset.Volume is null ? "-" : asset.Volume.Value.ToString("N0"))</td>
+                            <td class="captured">@Format.Date(asset.CapturedAt)</td>
+                            <td>@(asset.Source ?? "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<RealtimeListener Hub="/hubs/market" Event="PriceUpdated" OnMessage="OnPriceAsync" />
+
+@code {
+    private List<AssetPrice> _assets = [];
+
+    protected override async Task OnInitializedAsync() => _assets = await MarketData.GetAssetsAsync();
+
+    // One sync sends one message per asset: each message only changes its own row.
+    private async Task OnPriceAsync(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object)
+            _assets = await MarketData.GetAssetsAsync();
+        else
+            _assets = PriceUpdates.Apply(_assets, payload);
+    }
+}

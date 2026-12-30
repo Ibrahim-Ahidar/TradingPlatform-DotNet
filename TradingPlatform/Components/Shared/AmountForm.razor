@@ -1,0 +1,40 @@
+<div class="card form">
+    <p>Solde disponible : <strong id="balance">@(Balance is null ? "..." : Format.Mad(Balance.Value))</strong></p>
+    <label for="amount">Montant (MAD)</label>
+    <input id="amount" type="text" inputmode="decimal" autocomplete="off" @bind="_amount" disabled="@Disabled" />
+    <button id="submit" type="button" @onclick="SubmitAsync" disabled="@Disabled">@ButtonText</button>
+    @if (_result is not null)
+    {
+        <p class="alert @(_result.Success ? "success" : "error")" role="alert">@_result.Message</p>
+    }
+</div>
+
+@code {
+    [Parameter] public decimal? Balance { get; set; }
+    [Parameter, EditorRequired] public string ButtonText { get; set; } = "";
+    [Parameter, EditorRequired] public Func<decimal, Task<OperationResult>> Submit { get; set; } = null!;
+
+    private string _amount = "";
+    private bool _busy;
+    private OperationResult? _result;
+
+    private bool Disabled => !RendererInfo.IsInteractive || _busy;
+
+    private async Task SubmitAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _result = null;
+        try
+        {
+            _result = Numbers.TryParse(_amount, out var amount)
+                ? await Submit(amount)
+                : OperationResult.Fail("Montant invalide.");
+            if (_result.Success) _amount = "";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

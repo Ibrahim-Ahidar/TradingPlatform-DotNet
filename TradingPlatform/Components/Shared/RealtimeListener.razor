@@ -1,0 +1,41 @@
+@using System.Text.Json
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@code {
+    [Parameter, EditorRequired] public string Hub { get; set; } = "";
+    [Parameter, EditorRequired] public string Event { get; set; } = "";
+    /// <summary>Called with the event payload; with a "null" element after a reconnection.</summary>
+    [Parameter] public EventCallback<JsonElement> OnMessage { get; set; }
+
+    private DotNetObjectReference<RealtimeListener>? _self;
+    private IJSObjectReference? _connection;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        try
+        {
+            _connection = await JS.InvokeAsync<IJSObjectReference>("realtime.start", Hub, Event, _self);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable]
+    public Task Receive(JsonElement payload) => OnMessage.InvokeAsync(payload);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_connection is not null)
+        {
+            try
+            {
+                await _connection.InvokeVoidAsync("stop");
+                await _connection.DisposeAsync();
+            }
+            catch (JSDisconnectedException) { }
+        }
+        _self?.Dispose();
+    }
+}

@@ -1,0 +1,61 @@
+@page "/wallet"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inherits UserPage
+@inject WalletService Wallets
+@inject TradingService Trading
+
+<PageTitle>Portefeuille</PageTitle>
+
+<h1>Portefeuille</h1>
+
+<div class="card">
+    <h2>Solde disponible</h2>
+    <p class="big" id="balance">@(_wallet is null ? "..." : Format.Mad(_wallet.Balance))</p>
+    <p><a href="deposit">Déposer</a> | <a href="withdraw">Retirer</a></p>
+</div>
+
+<div class="card">
+    <h2>Positions</h2>
+    <p>Valeur estimée des positions : <strong id="portfolio-value">@Format.Mad(_value)</strong></p>
+    @if (_positions.Count == 0)
+    {
+        <p class="muted">Vous ne détenez aucun actif.</p>
+    }
+    else
+    {
+        <div class="scroll">
+            <table id="portfolio">
+                <thead>
+                    <tr><th>Actif</th><th>Quantité</th><th>Prix moyen</th><th>Dernier prix</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var position in _positions)
+                    {
+                        <tr @key="position.AssetId">
+                            <td>@position.Symbol</td>
+                            <td>@Format.Quantity(position.Quantity)</td>
+                            <td>@Format.Price(position.AveragePrice) @Format.Currency(position.Exchange)</td>
+                            <td>@Format.Price(position.LastPrice) @Format.Currency(position.Exchange)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<RealtimeListener Hub="/hubs/wallet" Event="WalletUpdated" OnMessage="_ => LoadAsync()" />
+
+@code {
+    private WalletView? _wallet;
+    private List<PositionRow> _positions = [];
+    private decimal _value;
+
+    protected override async Task LoadAsync()
+    {
+        _wallet = await Wallets.GetAsync(UserId);
+        _positions = await Trading.GetPortfolioAsync(UserId);
+        _value = await Trading.GetPortfolioValueAsync(UserId);
+    }
+}

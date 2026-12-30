@@ -1,0 +1,84 @@
+@page "/transactions"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inherits UserPage
+@inject WalletService Wallets
+@inject TradingService Trading
+
+<PageTitle>Transactions</PageTitle>
+
+<h1>Transactions</h1>
+
+<div class="card">
+    <h2>Mouvements du portefeuille</h2>
+    @if (_transactions.Count == 0)
+    {
+        <p class="muted">Aucune transaction.</p>
+    }
+    else
+    {
+        <div class="scroll">
+            <table id="transactions">
+                <thead>
+                    <tr><th>Date</th><th>Type</th><th>Montant</th><th>Solde après</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _transactions)
+                    {
+                        <tr @key="row.Id">
+                            <td>@Format.Date(row.CreatedAt)</td>
+                            <td>@Format.Transaction(row.Type)</td>
+                            <td class="@(row.Type == "Deposit" ? "positive" : "negative")">@Format.Mad(row.Amount)</td>
+                            <td>@Format.Mad(row.BalanceAfter)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <h2>Historique des ordres</h2>
+    @if (_orders.Count == 0)
+    {
+        <p class="muted">Vous n'avez pas encore passé d'ordre.</p>
+    }
+    else
+    {
+        <div class="scroll">
+            <table id="order-history">
+                <thead>
+                    <tr><th>Date</th><th>Actif</th><th>Type</th><th>Quantité</th><th>Prix</th><th>Total</th><th>Statut</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in _orders)
+                    {
+                        <tr @key="order.Id">
+                            <td>@Format.Date(order.CreatedAt)</td>
+                            <td>@order.Symbol</td>
+                            <td>@Format.Side(order.Type)</td>
+                            <td>@Format.Quantity(order.Quantity)</td>
+                            <td>@Format.Price(order.Price)</td>
+                            <td>@(order.Total is null ? "-" : Format.Mad(order.Total.Value))</td>
+                            <td>@Format.Status(order.Status)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<RealtimeListener Hub="/hubs/wallet" Event="WalletUpdated" OnMessage="_ => LoadAsync()" />
+
+@code {
+    private List<TransactionRow> _transactions = [];
+    private List<OrderHistoryRow> _orders = [];
+
+    protected override async Task LoadAsync()
+    {
+        _transactions = await Wallets.GetTransactionsAsync(UserId);
+        _orders = await Trading.GetOrderHistoryAsync(UserId);
+    }
+}
